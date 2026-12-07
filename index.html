@@ -17,7 +17,7 @@
 <p class="example" id="lwScGoal" dir="auto"></p>
 <div id="lwScDialogue"></div>
 <div class="row"><button id="lwScPlay" class="btn secondary" type="button">Écouter le début</button><button id="lwScToggle" class="btn secondary" type="button" aria-pressed="false">Afficher la traduction</button></div>
-<p id="lwScAudioStatus" class="muted" role="status"></p>
+<p class="muted">Le dialogue alterne deux voix si ton appareil le permet. Sinon, le ton distingue les deux rôles.</p><p id="lwScAudioStatus" class="muted" role="status"></p>
 <h3 id="lwScPrompt" tabindex="-1">Quelle réplique dirais-tu ?</h3><p id="lwScHint" dir="auto"></p>
 <div id="lwScChoices" role="group" aria-labelledby="lwScPrompt" class="quizopts"></div>
 <p id="lwScResult" role="status" dir="auto" tabindex="-1"></p>
@@ -496,20 +496,26 @@ function add(select,value,label){const option=document.createElement('option');o
 codes.forEach(k=>{add(targetPick,k,languages[k][0]);add(supportPick,k,languages[k][0]);});
 targetPick.value='en';supportPick.value='fr';
 function stopAudio(){audioId++;if(window.speechSynthesis)window.speechSynthesis.cancel();$('lwScAudioStatus').textContent='';}
-function speak(arr,language){
+function speak(arr,language,firstRole=0){
  stopAudio();
  const synth=window.speechSynthesis;
  if(!synth||typeof SpeechSynthesisUtterance!=='function'){$('lwScAudioStatus').textContent='La lecture audio n’est pas disponible dans ce navigateur.';return;}
  const token=audioId,locale=languages[language][1];
  const voices=typeof synth.getVoices==='function'?synth.getVoices():[];
- const sameLang=v=>v.lang.toLowerCase().split(/[-_]/)[0]===language;
- const voice=voices.find(v=>v.lang.toLowerCase()===locale.toLowerCase())||voices.find(sameLang);
- if(voices.length&&!voice){$('lwScAudioStatus').textContent='Aucune voix disponible pour cette langue sur cet appareil.';return;}
+ const normalized=s=>s.toLowerCase().replace(/_/g,'-');
+ const candidates=voices.filter(v=>normalized(v.lang).split('-')[0]===language)
+   .sort((a,b)=>Number(normalized(b.lang)===normalized(locale))-Number(normalized(a.lang)===normalized(locale))||Number(Boolean(b.localService))-Number(Boolean(a.localService)));
+ const first=candidates[0],voiceId=v=>v.voiceURI||v.name;
+ const second=first&&candidates.find(v=>voiceId(v)!==voiceId(first));
+ if(voices.length&&!first){$('lwScAudioStatus').textContent='Aucune voix disponible pour cette langue sur cet appareil.';return;}
  let i=0;
  function play(){
    if(token!==audioId||i>=arr.length)return;
    try{
-     const u=new SpeechSynthesisUtterance(arr[i++]);u.lang=locale;u.rate=.86;if(voice)u.voice=voice;
+     const role=(firstRole+i)%2, voice=role===1?(second||first):first;
+     const u=new SpeechSynthesisUtterance(arr[i++]);u.lang=voice?.lang||locale;
+     u.rate=role===1?.85:.89;u.pitch=second?1:(role===1?.90:1.10);
+     if(voice)u.voice=voice;
      u.onend=play;u.onerror=()=>{if(token===audioId)$('lwScAudioStatus').textContent='Le navigateur n’a pas pu lire cette phrase.';};synth.speak(u);
    }catch(e){if(token===audioId)$('lwScAudioStatus').textContent='Le navigateur n’a pas pu lire cette phrase.';}
  }
@@ -525,7 +531,7 @@ function phrase(parent,role,target,t,support,translation){
  const label=document.createElement('strong');label.textContent=role;row.append(label);
  const line=document.createElement('p');line.dir='auto';line.lang=target;line.textContent=t;row.append(line);
  if(translations&&target!==support){const p=document.createElement('p');p.dir='auto';p.lang=support;p.className='muted';p.textContent=translation;row.append(p);}
- const audio=document.createElement('button');audio.type='button';audio.className='btn secondary';audio.textContent='Écouter cette phrase';audio.onclick=()=>speak([t],target);row.append(audio);
+ const audio=document.createElement('button');audio.type='button';audio.className='btn secondary';audio.textContent='Écouter cette phrase';audio.onclick=()=>speak([t],target,role==='Interlocuteur'?1:0);row.append(audio);
  parent.append(row);
 }
 let answers=[], key='';
