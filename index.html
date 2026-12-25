@@ -644,7 +644,7 @@ function refreshNext(){
 function onward(){const next=path[path.indexOf(current)+1];if(next)show(next,true);else goHome();}
 for(const id of Object.keys(names)){const b=document.createElement('button');b.type='button';b.id=id+'GuideNext';b.className='btn guideReturn';b.hidden=true;b.onclick=onward;$(id).append(b);}
 for(const id of ['lwDaily','lwBridge','lwSituations','lwReview'])$(id).addEventListener('click',e=>{if(id==='lwBridge'&&e.target.id==='lwBridgeNext'&&guided)bridgeCount++;refreshNext();update();});
-for(const id of ['lwDaily','lwReview'])new MutationObserver(update).observe(id,{subtree:true,attributes:true,attributeFilter:['hidden'],childList:true,characterData:true});
+for(const id of ['lwDaily','lwReview'])new MutationObserver(update).observe($(id),{subtree:true,attributes:true,attributeFilter:['hidden'],childList:true,characterData:true});
 $('guideStart').onclick=()=>{path=route();if(!path.length)return;bridgeCount=0;remember();if(path[0]==='lwDaily'){if(!$('lwResume').hidden){let c;try{c=JSON.parse(localStorage.getItem('lw-daily-resume-v1')||'null')}catch(e){}if(c&&c.lang===target.value){$('guideResumeDaily').click();return;}if(!confirm('Un entraînement dans une autre langue est en cours. Le remplacer par celui-ci ?'))return;}window.lwStartGuidedDaily();}show(path[0],true);};
 $('guideTest').onclick=()=>{show('lwDaily');$('lwLevel').click();};
 $('guideResumeDaily').onclick=()=>{source.value='fr';$('lwResume').click();remember();path=route();show('lwDaily',true);};
